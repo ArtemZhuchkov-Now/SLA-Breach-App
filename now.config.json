@@ -1,0 +1,6 @@
+{
+  "scope": "x_snc_sla_breach_2",
+  "scopeId": "a252f0c1ebda7294c5a4fd6ffdc0cdb0",
+  "name": "Sla Breach 2",
+  "tsconfigPath": "./src/server/tsconfig.json"
+}
