@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { display, value } from '../utils/fields.js';
+import React, { useState, useEffect } from 'react';
 
 export default function Dashboard({ service, metrics, onRefresh }) {
   const [recentActivity, setRecentActivity] = useState([]);
@@ -12,7 +11,7 @@ export default function Dashboard({ service, metrics, onRefresh }) {
   const loadRecentActivity = async () => {
     try {
       setLoading(true);
-      const activity = await service.getRecentActivity(15);
+      const activity = await service.getRecentActivity(10);
       setRecentActivity(activity);
     } catch (error) {
       console.error('Failed to load recent activity:', error);
@@ -21,78 +20,84 @@ export default function Dashboard({ service, metrics, onRefresh }) {
     }
   };
 
-  const handleRefresh = async () => {
-    await Promise.all([
-      onRefresh(),
-      loadRecentActivity()
-    ]);
-  };
-
-  const formatRelativeTime = (dateString) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMinutes = Math.floor((now - date) / (1000 * 60));
+  const formatTime = (timeField) => {
+    const timeStr = timeField?.display_value || timeField?.value || timeField;
+    if (!timeStr) return 'Unknown time';
     
-    if (diffMinutes < 60) {
-      return `${diffMinutes}m ago`;
-    } else if (diffMinutes < 1440) {
-      return `${Math.floor(diffMinutes / 60)}h ago`;
-    } else {
-      return `${Math.floor(diffMinutes / 1440)}d ago`;
+    try {
+      const date = new Date(timeStr);
+      return date.toLocaleString();
+    } catch (e) {
+      return timeStr;
     }
   };
 
+  const getActivityIcon = (type) => {
+    switch (type) {
+      case 'prediction': return '🔮';
+      case 'escalation': return '🚨';
+      default: return '📊';
+    }
+  };
+
+  const getActivityTitle = (activity) => {
+    if (activity.type === 'prediction') {
+      return `New SLA breach prediction for ${activity.data.task?.display_value || 'Task'}`;
+    } else if (activity.type === 'escalation') {
+      return `Escalation ${activity.data.escalation_type?.display_value || 'triggered'}`;
+    }
+    return 'Activity';
+  };
+
   return (
-    <div className="dashboard">
+    <div>
       {/* Metrics Overview */}
       <div className="metrics-grid">
         <div className="metric-card predictions">
+          <div className="metric-value">{metrics.totalPredictions}</div>
+          <div className="metric-label">Total Predictions</div>
+          <button 
+            className="btn btn-secondary" 
+            onClick={() => service.openNativeView('predictions')}
+            style={{ marginTop: '0.5rem', fontSize: '0.8rem', padding: '0.5rem 1rem' }}
+          >
+            📋 View in ServiceNow
+          </button>
+        </div>
+        
+        <div className="metric-card escalations">
           <div className="metric-value">{metrics.activePredictions}</div>
           <div className="metric-label">Active Predictions</div>
+          <button 
+            className="btn btn-secondary" 
+            onClick={() => service.openNativeView('predictions', 'active=true')}
+            style={{ marginTop: '0.5rem', fontSize: '0.8rem', padding: '0.5rem 1rem' }}
+          >
+            📋 View Active
+          </button>
         </div>
-        <div className="metric-card escalations">
-          <div className="metric-value">{metrics.pendingEscalations}</div>
-          <div className="metric-label">Pending Escalations</div>
-        </div>
+        
         <div className="metric-card at-risk">
-          <div className="metric-value">{metrics.atRiskSLAs}</div>
-          <div className="metric-label">At-Risk SLAs</div>
+          <div className="metric-value">{metrics.totalEscalations}</div>
+          <div className="metric-label">Total Escalations</div>
+          <button 
+            className="btn btn-secondary" 
+            onClick={() => service.openNativeView('escalations')}
+            style={{ marginTop: '0.5rem', fontSize: '0.8rem', padding: '0.5rem 1rem' }}
+          >
+            📋 View in ServiceNow
+          </button>
         </div>
+        
         <div className="metric-card critical">
           <div className="metric-value">{metrics.criticalRisk}</div>
-          <div className="metric-label">Critical Risk</div>
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="card">
-        <div className="card-header">
-          <h3 className="card-title">
-            <span>⚡</span>
-            Quick Actions
-          </h3>
-          <button className="btn btn-secondary" onClick={handleRefresh}>
-            🔄 Refresh
-          </button>
-        </div>
-        <div className="action-buttons">
+          <div className="metric-label">Critical Risk SLAs</div>
           <button 
-            className="btn btn-primary"
-            onClick={() => service.openListView(`${service.scope}_breach_prediction`, 'active=true^breach_risk_levelINhigh,critical,imminent')}
+            className="btn btn-secondary" 
+            onClick={() => service.openNativeView('predictions', 'breach_risk_level=critical')}
+            style={{ marginTop: '0.5rem', fontSize: '0.8rem', padding: '0.5rem 1rem' }}
           >
-            📋 View Critical Predictions
-          </button>
-          <button 
-            className="btn btn-primary"
-            onClick={() => service.openListView(`${service.scope}_breach_escalation`, 'status=pending')}
-          >
-            🚨 Manage Escalations
-          </button>
-          <button 
-            className="btn btn-secondary"
-            onClick={() => service.openListView(`${service.scope}_prediction_config`, 'active=true')}
-          >
-            ⚙️ Configure Rules
+            📋 View Critical
           </button>
         </div>
       </div>
@@ -101,54 +106,97 @@ export default function Dashboard({ service, metrics, onRefresh }) {
       <div className="card">
         <div className="card-header">
           <h3 className="card-title">
-            <span>📈</span>
+            <span>⚡</span>
             Recent Activity
           </h3>
+          <button 
+            className="btn btn-primary"
+            onClick={() => {
+              loadRecentActivity();
+              onRefresh();
+            }}
+          >
+            🔄 Refresh
+          </button>
         </div>
+        
         <div className="card-content">
           {loading ? (
-            <div className="loading">Loading recent activity...</div>
+            <div style={{ textAlign: 'center', padding: '2rem', color: '#718096' }}>
+              Loading recent activity...
+            </div>
           ) : recentActivity.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-state-icon">📭</div>
+              <div className="empty-state-icon">📊</div>
               <h3>No Recent Activity</h3>
-              <p>No predictions or escalations in the last 24 hours</p>
+              <p>No recent predictions or escalations found.</p>
             </div>
           ) : (
             <div className="activity-list">
-              {recentActivity.slice(0, 10).map((item, index) => (
+              {recentActivity.map((activity, index) => (
                 <div key={index} className="activity-item">
                   <div className="activity-icon">
-                    {item.type === 'prediction' ? '🔮' : '🚨'}
+                    {getActivityIcon(activity.type)}
                   </div>
                   <div className="activity-content">
                     <div className="activity-title">
-                      {item.type === 'prediction' ? 'New Breach Prediction' : 'Escalation Triggered'}
+                      {getActivityTitle(activity)}
                     </div>
                     <div className="activity-details">
-                      {item.type === 'prediction' ? (
-                        <>
-                          Task: {display(item.data.task)} | 
-                          Risk: <span className={`risk-badge ${value(item.data.breach_risk_level)}`}>
-                            {display(item.data.breach_risk_level)}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          Type: {display(item.data.escalation_type)} | 
-                          Level: {display(item.data.escalation_level)}
-                        </>
+                      <span className="activity-time">
+                        {formatTime(activity.time)}
+                      </span>
+                      {activity.data.breach_risk_level && (
+                        <span className={`risk-badge ${activity.data.breach_risk_level.value}`}>
+                          {activity.data.breach_risk_level.display_value}
+                        </span>
+                      )}
+                      {activity.data.status && (
+                        <span className={`status-badge ${activity.data.status.value}`}>
+                          {activity.data.status.display_value}
+                        </span>
                       )}
                     </div>
                   </div>
-                  <div className="activity-time">
-                    {formatRelativeTime(display(item.time))}
-                  </div>
+                  <button
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      const table = activity.type === 'prediction' 
+                        ? 'x_snc_sla_breach_2_breach_prediction'
+                        : 'x_snc_sla_breach_2_breach_escalation';
+                      service.openRecord(table, activity.data.sys_id?.value || activity.data.sys_id);
+                    }}
+                    style={{ fontSize: '0.8rem', padding: '0.5rem 1rem' }}
+                  >
+                    👁️ View
+                  </button>
                 </div>
               ))}
             </div>
           )}
         </div>
+      </div>
+
+      {/* Action Buttons */}
+      <div className="action-buttons">
+        <button 
+          className="btn btn-primary"
+          onClick={() => service.openNativeView('predictions')}
+        >
+          📊 View All Predictions
+        </button>
+        <button 
+          className="btn btn-primary"
+          onClick={() => service.openNativeView('escalations')}
+        >
+          🚨 View All Escalations
+        </button>
+        <button 
+          className="btn btn-secondary"
+          onClick={() => service.openNativeView('config')}
+        >
+          ⚙️ Configuration
+        </button>
       </div>
     </div>
   );

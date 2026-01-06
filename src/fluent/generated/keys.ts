@@ -137,13 +137,23 @@ declare global {
                         table: 'sys_module'
                         id: 'e1797f39b3f1430aae78d4f77ce6d482'
                     }
+                    'x_snc_sla_breach_2/app': {
+                        table: 'sys_ux_lib_asset'
+                        id: '451979cb55104494a4b877a263af8a12'
+                    }
+                    'x_snc_sla_breach_2/app.js.map': {
+                        table: 'sys_ux_lib_asset'
+                        id: '196323fb904640e2b22e608fd6ab9aa0'
+                    }
                     'x_snc_sla_breach_2/main': {
                         table: 'sys_ux_lib_asset'
                         id: '248798f8b19649ea905b5ba81dead95c'
+                        deleted: true
                     }
                     'x_snc_sla_breach_2/main.js.map': {
                         table: 'sys_ux_lib_asset'
                         id: '0c3aa27175c14a4dbfec226e12a61245'
+                        deleted: true
                     }
                 }
                 composite: [

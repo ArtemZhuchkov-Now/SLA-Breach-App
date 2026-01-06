@@ -8,7 +8,7 @@ import dashboardPage from '../../client/index.html';
  */
 export const sla_breach_dashboard = UiPage({
   $id: Now.ID['sla-breach-dashboard'],
-  endpoint: 'x_snc_sla_breach_2_dashboard.do',
+  endpoint: 'x_snc_sla_breach_2_monitor.do',
   html: dashboardPage,
   direct: true
 });
